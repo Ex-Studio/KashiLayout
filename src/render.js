@@ -3,33 +3,44 @@ import { circledNumber, parseLyrics } from './lyrics.js'
 const byId = id => document.getElementById(id)
 const sheet = byId('sheet')
 const canvas = document.querySelector('.canvas')
+// Edge on Android can draw native scroll indicators even with scrollbar-width: none.
+canvas.classList.toggle('hide-scrollbars', /\bEdgA\//.test(navigator.userAgent))
 const controls = document.createElement('div')
 controls.className = 'controls'
 controls.innerHTML = `
-  <label class="expand"><input type="checkbox" role="switch" id="expandReferences" aria-label="展开所有引用"><span>展开</span>引用</label>
-  <label class="expand"><input type="checkbox" role="switch" id="expandRepeats" aria-label="展开所有重复"><span>展开</span>重复</label>
+  <button class="expand" id="expandReferences" aria-pressed="false" aria-label="展开所有编号段" title="展开所有编号段">①</button>
+  <button class="expand" id="expandRepeats" aria-pressed="false" aria-label="展开所有重复段" title="展开所有重复段">x9</button>
+  <button id="selectText" aria-label="选择文字" aria-pressed="false" title="选择文字"></button>
+  <button id="fitWidth" aria-label="适配宽度" title="适配宽度"></button>
   <button id="rotate" aria-label="横屏" aria-pressed="false" title="横屏"></button>
-  <button id="theme" aria-label="黑夜模式" aria-pressed="false">☾</button>`
+  <button id="fullscreen" aria-label="全屏" aria-pressed="false" title="全屏" hidden></button>
+  <button id="theme" aria-label="黑夜模式" aria-pressed="false"></button>`
 document.querySelector('.floating').append(controls)
 const theme = byId('theme')
 
 function setNightMode(night) {
   document.documentElement.classList.toggle('night', night)
   theme.setAttribute('aria-pressed', String(night))
-  theme.textContent = night ? '☀︎' : '☾'
   theme.title = night ? '切换到白天模式' : '切换到黑夜模式'
 }
 
+const systemTheme = matchMedia('(prefers-color-scheme: dark)')
+let themeChoice
 try {
-  setNightMode(localStorage.getItem('kashi-theme') === 'night')
+  themeChoice = localStorage.getItem('kashi-theme')
 } catch {
-  setNightMode(false)
+  // Follow the system when storage is unavailable.
 }
+function applyTheme() {
+  setNightMode(themeChoice ? themeChoice === 'night' : systemTheme.matches)
+}
+applyTheme()
+systemTheme.addEventListener('change', applyTheme)
 theme.onclick = () => {
-  const night = !document.documentElement.classList.contains('night')
-  setNightMode(night)
+  themeChoice = document.documentElement.classList.contains('night') ? 'day' : 'night'
+  applyTheme()
   try {
-    localStorage.setItem('kashi-theme', night ? 'night' : 'day')
+    localStorage.setItem('kashi-theme', themeChoice)
   } catch {
     // The switch also works when browser storage is disabled.
   }
@@ -39,12 +50,13 @@ const expandRepeats = byId('expandRepeats')
 const opened = new Set()
 let song
 
-export function showSong(title, text) {
+export function showSong(title, text, resetView = true) {
+  if (resetView) adjusted = false
   document.title = title ? title + ' · Kashi' : 'Kashi'
   song = parseLyrics(text)
-  expandReferences.parentElement.hidden = !song.rows.some(row =>
+  expandReferences.hidden = !song.rows.some(row =>
     row.some(cell => song.definitions.has(cell.ref)))
-  expandRepeats.parentElement.hidden = !song.rows.some(row =>
+  expandRepeats.hidden = !song.rows.some(row =>
     row.some(cell => cell.repeat))
   opened.clear()
   render()
@@ -76,7 +88,7 @@ function blockText(block, seen = new Set()) {
   seen.add(block)
   return block.lines.map(item => {
     const original = song.definitions.get(item.ref)
-    const ref = original && expandReferences.checked && !seen.has(original)
+    const ref = original && isExpanded(expandReferences) && !seen.has(original)
       ? blockText(original, new Set(seen)) : item.ref ? circledNumber(item.ref) : ''
     return (item.prefix || '') + ref + item.text
   }).join('\n')
@@ -84,8 +96,11 @@ function blockText(block, seen = new Set()) {
 
 function showReference(cell, line, slot) {
   const definition = song.definitions.get(cell.ref)
-  const full = expandReferences.checked && definition
-  const number = marker(cell.ref, !!definition && !full)
+  if (definition && isExpanded(expandReferences)) {
+    line.append(cell.prefix, blockText(definition), cell.text)
+    return
+  }
+  const number = marker(cell.ref, !!definition)
   const prefix = document.createTextNode(cell.prefix)
   line.append(prefix, number, cell.text)
   if (!definition) return
@@ -96,14 +111,13 @@ function showReference(cell, line, slot) {
   function display(open) {
     quote.hidden = !open
     line.style.visibility = open ? 'hidden' : ''
+    number.className = open ? 'collapse-quote' : 'badge'
+    number.textContent = open ? '' : circledNumber(cell.ref)
+    number.setAttribute('aria-label', (open ? '收起引用 ' : '展开引用 ') + cell.ref)
     if (open) quote.prepend(prefix, number)
     else line.prepend(prefix, number)
   }
-  if (full) display(true)
-  else {
-    number.setAttribute('aria-label', '引用 ' + cell.ref)
-    toggle(number, cell, display)
-  }
+  toggle(number, cell, display)
 }
 
 function showRepeat(block, column, button) {
@@ -128,7 +142,12 @@ function showRepeat(block, column, button) {
 
 function render() {
   if (!song) return
+  stopInertia()
   const { rows, columns } = song
+  if (!rows.length) {
+    sheet.replaceChildren()
+    return
+  }
   sheet.style.setProperty('--columns', columns)
   const layout = Array.from({ length: columns }, () => document.createElement('div'))
   const repeatButtons = new Map()
@@ -143,8 +162,8 @@ function render() {
       column.append(slot)
       if (!cell) continue
       line.dataset.line = cell.number
-      if (cell.label && !cell.repeat) line.append(marker(cell.label))
-      if (cell.repeat && cell.label && !expandRepeats.checked) {
+      if (cell.label && !cell.repeat && !isExpanded(expandReferences)) line.append(marker(cell.label))
+      if (cell.repeat && cell.label && !isExpanded(expandRepeats)) {
         const button = marker(cell.label, true)
         button.setAttribute('aria-label', '重复 ' + cell.label)
         repeatButtons.set(cell.repeat, button)
@@ -158,61 +177,115 @@ function render() {
     }
   }
   sheet.replaceChildren(...layout)
+  fitSize()
 }
 
-expandReferences.onchange = render
-expandRepeats.onchange = render
+function isExpanded(button) {
+  return button.getAttribute('aria-pressed') === 'true'
+}
+
+for (const button of [expandReferences, expandRepeats]) {
+  button.onclick = () => {
+    button.setAttribute('aria-pressed', String(!isExpanded(button)))
+    render()
+  }
+}
 
 const view = canvas.closest('.preview') || document.body
 const rotate = byId('rotate')
+const fullscreen = byId('fullscreen')
+const selectText = byId('selectText')
 const portrait = matchMedia('(orientation: portrait)')
 const article = sheet.parentElement
+const fitLimit = 48
+const finePointer = matchMedia('(pointer: fine)')
 let size = 17
 let adjusted = false
 
 function fitSize() {
-  if (adjusted) return
+  if (adjusted || !song || !canvas.clientWidth) return
+  stopInertia()
   const width = canvas.clientWidth
-  size = width < 480 ? 14 : Math.max(12, Math.min(17, Math.floor(width / 40)))
+  // Measure the actual columns and margins together, including the space for markers.
+  article.style.fontSize = fitLimit + 'px'
+  size = Math.min(fitLimit, fitLimit * (width - 1) / article.offsetWidth)
   article.style.fontSize = size + 'px'
 }
 
-window.addEventListener('resize', fitSize)
-fitSize()
+new ResizeObserver(fitSize).observe(canvas)
+document.fonts.addEventListener('loadingdone', fitSize)
+
+byId('fitWidth').onclick = () => {
+  adjusted = false
+  fitSize()
+  canvas.scrollLeft = 0
+  canvas.scrollTop = 0
+}
 
 function setLandscape(active) {
+  stopInertia()
   view.classList.toggle('landscape', active)
   rotate.setAttribute('aria-pressed', String(active))
   rotate.title = active ? '退出横屏' : '横屏'
   rotate.setAttribute('aria-label', rotate.title)
-  fitSize()
 }
 
+selectText.onclick = () => {
+  const selecting = canvas.classList.toggle('selecting')
+  selectText.setAttribute('aria-pressed', String(selecting))
+  selectText.title = selecting ? '恢复拖动' : '选择文字'
+  selectText.setAttribute('aria-label', selectText.title)
+  if (!selecting) {
+    const selection = window.getSelection()
+    if (sheet.contains(selection.anchorNode)) selection.removeAllRanges()
+  }
+}
+
+const root = document.documentElement
+let fullscreenForRotation = false
 let locked = false
+fullscreen.hidden = !document.fullscreenEnabled || view !== document.body ||
+  matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
+fullscreen.onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await root.requestFullscreen()
+  } catch {
+    fullscreen.title = '浏览器无法进入全屏'
+  }
+}
+
 rotate.onclick = async () => {
   if (view.classList.contains('landscape')) {
     setLandscape(false)
-    if (locked && document.fullscreenElement === document.documentElement) {
-      screen.orientation.unlock()
-      await document.exitFullscreen()
-    }
+    if (locked) screen.orientation.unlock()
+    locked = false
+    if (fullscreenForRotation && document.fullscreenElement) await document.exitFullscreen()
     return
   }
   setLandscape(true)
   if (!document.fullscreenEnabled || !screen.orientation?.lock) return
   try {
-    await document.documentElement.requestFullscreen()
+    if (!document.fullscreenElement) {
+      await root.requestFullscreen()
+      fullscreenForRotation = true
+    }
     await screen.orientation.lock('landscape')
     locked = true
   } catch {
     // Keep the rotated layout when the device blocks orientation locking.
-    if (document.fullscreenElement === document.documentElement) await document.exitFullscreen()
+    if (fullscreenForRotation && document.fullscreenElement) await document.exitFullscreen()
   }
 }
 document.addEventListener('fullscreenchange', () => {
-  if (locked && !document.fullscreenElement) {
+  const active = !!document.fullscreenElement
+  fullscreen.setAttribute('aria-pressed', String(active))
+  fullscreen.title = active ? '退出全屏' : '全屏'
+  fullscreen.setAttribute('aria-label', fullscreen.title)
+  if (!active) {
+    fullscreenForRotation = false
+    if (locked) setLandscape(false)
     locked = false
-    setLandscape(false)
   }
 })
 
@@ -226,11 +299,14 @@ function point(event) {
 }
 
 function zoom(next) {
-  const target = Math.max(8, Math.min(48, next))
+  stopInertia()
+  const initial = pinch?.size ?? size
+  const maxSize = finePointer.matches ? 96 : 48
+  const target = Math.max(Math.min(8, initial), Math.min(maxSize, next))
   if (target === size) return
-  const factor = target / size
-  const left = canvas.scrollLeft
-  const top = canvas.scrollTop
+  const factor = target / initial
+  const left = pinch?.left ?? canvas.scrollLeft
+  const top = pinch?.top ?? canvas.scrollTop
   size = target
   adjusted = true
   article.style.fontSize = size + 'px'
@@ -245,23 +321,87 @@ function pinchDistance(touches) {
 }
 
 let pinch
-canvas.addEventListener('touchstart', event => {
-  if (event.touches.length !== 2 || !Array.from(event.touches).every(t => canvas.contains(t.target))) return
-  event.preventDefault()
-  pinch = { size, distance: pinchDistance(event.touches) }
-}, { passive: false })
-canvas.addEventListener('touchmove', event => {
-  if (!pinch || event.touches.length !== 2) return
-  if (event.cancelable) event.preventDefault()
-  zoom(pinch.size * pinchDistance(event.touches) / pinch.distance)
-}, { passive: false })
-function endPinch() {
-  pinch = null
-}
-canvas.addEventListener('touchend', endPinch)
-canvas.addEventListener('touchcancel', endPinch)
+let hold
+let drag
+let inertiaFrame
 
-canvas.addEventListener('wheel', event => {
+function stopInertia() {
+  cancelAnimationFrame(inertiaFrame)
+}
+
+function continueScroll() {
+  const now = performance.now()
+  // A pause before lifting the finger means the user has stopped scrolling.
+  if (now - drag.lastMove > 80) return
+  const speed = Math.hypot(drag.vx, drag.vy)
+  if (speed < 0.08) return
+  const decay = 200
+  const distance = Math.min(speed, 2.5) * decay
+  const left = canvas.scrollLeft
+  const top = canvas.scrollTop
+  const maxLeft = canvas.scrollWidth - canvas.clientWidth
+  const maxTop = canvas.scrollHeight - canvas.clientHeight
+  const targetLeft = Math.max(0, Math.min(maxLeft, left + distance * drag.vx / speed))
+  const targetTop = Math.max(0, Math.min(maxTop, top + distance * drag.vy / speed))
+  if (targetLeft === left && targetTop === top) return
+  function step(time) {
+    const elapsed = Math.max(0, time - now)
+    const progress = 1 - Math.exp(-elapsed / decay)
+    canvas.scrollLeft = left + (targetLeft - left) * progress
+    canvas.scrollTop = top + (targetTop - top) * progress
+    if (elapsed < decay * 4) inertiaFrame = requestAnimationFrame(step)
+  }
+  inertiaFrame = requestAnimationFrame(step)
+}
+
+// A pinch can start on the song picker or controls as well as on the lyrics.
+view.addEventListener('touchstart', event => {
+  stopInertia()
+  clearTimeout(hold)
+  if (event.touches.length === 1 && canvas.contains(event.target) && !canvas.classList.contains('selecting')) {
+    startDrag(event.touches[0])
+    return
+  }
+  const line = event.target.closest('.line, .quote')
+  if (canvas.classList.contains('selecting') && event.touches.length === 1 && line && !event.target.closest('button')) {
+    // Preserve native selection when available, otherwise select the touched lyric.
+    hold = setTimeout(() => {
+      const selection = window.getSelection()
+      if (selection.isCollapsed) {
+        endDrag()
+        selection.selectAllChildren(line)
+      }
+    }, 550)
+  }
+  if (event.touches.length !== 2 || !Array.from(event.touches).every(t => view.contains(t.target))) return
+  event.preventDefault()
+  endDrag()
+  pinch = { size, distance: pinchDistance(event.touches), left: canvas.scrollLeft, top: canvas.scrollTop }
+}, { passive: false })
+view.addEventListener('touchmove', event => {
+  clearTimeout(hold)
+  if (!pinch && !drag) return
+  if (event.cancelable) event.preventDefault()
+  if (pinch && event.touches.length === 2) {
+    zoom(pinch.size * pinchDistance(event.touches) / pinch.distance)
+  } else if (drag && event.touches.length === 1) {
+    moveDrag(event.touches[0])
+  }
+}, { passive: false })
+function endTouch(event) {
+  clearTimeout(hold)
+  if ((pinch || canvas.classList.contains('dragging')) && event.cancelable) event.preventDefault()
+  if (event.type === 'touchend' && !event.touches.length && drag && canvas.classList.contains('dragging')) {
+    continueScroll()
+  }
+  endDrag()
+  if (event.touches.length < 2 || event.type === 'touchcancel') pinch = null
+}
+view.addEventListener('touchend', endTouch, { passive: false })
+view.addEventListener('touchcancel', endTouch)
+
+view.addEventListener('wheel', event => {
+  stopInertia()
   if (!event.ctrlKey && !event.metaKey) return
   event.preventDefault()
   const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
@@ -270,41 +410,63 @@ canvas.addEventListener('wheel', event => {
 
 // Safari reports a trackpad pinch as a gesture rather than a wheel event.
 let gestureSize
-canvas.addEventListener('gesturestart', event => {
+view.addEventListener('gesturestart', event => {
   event.preventDefault()
   gestureSize = size
 })
-canvas.addEventListener('gesturechange', event => {
+view.addEventListener('gesturechange', event => {
   event.preventDefault()
   if (!pinch && gestureSize) zoom(gestureSize * event.scale)
 })
-canvas.addEventListener('gestureend', () => { gestureSize = null })
+view.addEventListener('gestureend', () => { gestureSize = null })
 
-let drag
-canvas.addEventListener('pointerdown', event => {
-  if (event.pointerType !== 'mouse' || event.button !== 0) return
+function startDrag(event) {
+  const left = canvas.scrollLeft
+  const top = canvas.scrollTop
   drag = {
+    id: event.pointerId,
     ...point(event),
-    left: canvas.scrollLeft, top: canvas.scrollTop
+    left, top, lastLeft: left, lastTop: top,
+    lastMove: performance.now(), vx: 0, vy: 0
   }
-})
-canvas.addEventListener('pointermove', event => {
-  if (!drag || event.pointerType !== 'mouse' || !event.buttons) return
+}
+function moveDrag(event) {
   const position = point(event)
   const dx = position.x - drag.x
   const dy = position.y - drag.y
-  if (!canvas.hasPointerCapture(event.pointerId)) {
+  if (!canvas.classList.contains('dragging')) {
     if (Math.hypot(dx, dy) < 4) return
-    canvas.setPointerCapture(event.pointerId)
+    if (event.pointerId != null) canvas.setPointerCapture(event.pointerId)
     canvas.classList.add('dragging')
   }
   canvas.scrollLeft = drag.left - dx
   canvas.scrollTop = drag.top - dy
-})
+  if (event.pointerId == null) {
+    const now = performance.now()
+    const elapsed = Math.max(1, now - drag.lastMove)
+    const weight = 1 - Math.exp(-elapsed / 40)
+    drag.vx += weight * ((canvas.scrollLeft - drag.lastLeft) / elapsed - drag.vx)
+    drag.vy += weight * ((canvas.scrollTop - drag.lastTop) / elapsed - drag.vy)
+    drag.lastLeft = canvas.scrollLeft
+    drag.lastTop = canvas.scrollTop
+    drag.lastMove = now
+  }
+}
 function endDrag() {
   drag = null
   canvas.classList.remove('dragging')
 }
-window.addEventListener('pointerup', endDrag)
-window.addEventListener('pointercancel', endDrag)
-canvas.addEventListener('lostpointercapture', endDrag)
+canvas.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'mouse' || event.button !== 0 || canvas.classList.contains('selecting')) return
+  stopInertia()
+  startDrag(event)
+})
+canvas.addEventListener('pointermove', event => {
+  if (drag?.id === event.pointerId && event.buttons) moveDrag(event)
+})
+function endPointer(event) {
+  if (drag?.id === event.pointerId) endDrag()
+}
+window.addEventListener('pointerup', endPointer)
+window.addEventListener('pointercancel', endPointer)
+canvas.addEventListener('lostpointercapture', endPointer)

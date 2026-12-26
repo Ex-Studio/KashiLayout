@@ -11,7 +11,7 @@
   <main>
     <aside id="sidebar">
       <nav id="tree" aria-label="歌词文件"></nav>
-      <button id="newFolder" title="在歌词目录下新建文件夹">＋ 文件夹</button>
+      <button id="newFolder" class="new-folder" title="在歌词目录下新建文件夹">新建文件夹</button>
       <div id="menu" hidden></div>
       <div class="splitter" role="separator" aria-orientation="vertical" aria-label="调整文件栏宽度" aria-controls="sidebar" tabindex="0"></div>
     </aside>
@@ -54,7 +54,7 @@
       <dt>---</dt><dd>单独一行，开始新的一栏。每栏从第一行开始，空行留白。</dd>
       <dt>[-]</dt><dd>各栏的同序标记对齐。首个标记前的歌词向上排，后面的歌词向下排。标记可以单独一行或放在歌词前。</dd>
       <dt>[1 … ]</dt><dd>用单独一行的 [1 开始编号段落，用单独一行的 ] 结束。可以包含空行。</dd>
-      <dt>[1]</dt><dd>引用编号段落，前后都可以接文字。点击预览中的编号展开或收起原文。</dd>
+      <dt>[1]</dt><dd>引用编号段落，前后都可以接文字。点击预览中的编号展开，点击展开的正文收起。</dd>
       <dt>[x2 … ]</dt><dd>从 [x2 到 ] 的整段重复两次。结束的 ] 可以跟在最后一句后面，也可以单独一行。</dd>
     </dl>
   </dialog>

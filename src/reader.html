@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>Kashi</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./reader.js"></script>
@@ -15,7 +17,12 @@
     </article>
   </main>
   <div class="floating">
-    <label class="picker"><select id="songs" aria-label="选择歌曲"></select></label>
+    <div class="picker">
+      <span id="songName" aria-hidden="true"></span>
+      <select id="songs" aria-label="选择歌曲"></select>
+      <button id="openSongs" aria-label="选择歌曲" aria-controls="songList" aria-expanded="false"></button>
+    </div>
+    <div id="songList" role="group" aria-label="选择歌曲" hidden></div>
   </div>
 </body>
 </html>

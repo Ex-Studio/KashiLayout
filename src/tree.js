@@ -132,11 +132,11 @@ export function drawTree(paths, current, open, nameDialog, change, remove) {
     row.className = folder ? 'folder entry' : 'file entry'
     row.dataset.path = path
     const song = folder ? paths.find(item => item.startsWith(path) && !item.endsWith('/')) : path
-    const select = document.createElement(song ? 'button' : 'span')
+    const select = document.createElement('button')
     select.className = 'entry-name'
     select.textContent = name
     select.title = name
-    if (song) select.onclick = () => open(song)
+    select.onclick = () => open(song || path)
     if (path === current) select.setAttribute('aria-current', 'true')
     const edit = document.createElement('button')
     edit.className = 'rename'

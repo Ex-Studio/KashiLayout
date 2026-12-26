@@ -39,7 +39,7 @@ function fileURL(name) {
 }
 
 async function loadFile(name) {
-  if (name) {
+  if (name && !name.endsWith('/')) {
     const data = await request(fileURL(name))
     revision = data.revision
     source.value = data.text
@@ -55,7 +55,7 @@ async function loadFile(name) {
   document.querySelector('.canvas').scrollLeft = 0
   source.scrollTop = 0
   source.scrollLeft = 0
-  render()
+  render(true)
 }
 
 async function syncDisk() {
@@ -80,6 +80,7 @@ async function syncDisk() {
       }
       return
     }
+    if (path.endsWith('/')) return
     const data = await request(fileURL(path))
     if (busy || saving || composing || path !== current || revision !== version) return
     if (version === data.revision) return
@@ -116,7 +117,7 @@ async function withSavedFile(message, operation) {
     if (dialog.open) byId('renameError').textContent = err.message
     error = err.message
   } finally {
-    source.readOnly = !current
+    source.readOnly = !current || current.endsWith('/')
     busy = false
     updateStatus(error)
   }
@@ -129,7 +130,7 @@ function openFile(name) {
 
 async function flush() {
   while (saving) await saving
-  if (!current || source.value === original) return
+  if (!current || current.endsWith('/') || source.value === original) return
   const text = source.value
   const body = JSON.stringify({ text, revision })
   saving = request(fileURL(current), {
@@ -316,8 +317,10 @@ async function changeLibrary(action) {
   if (action.action === 'create' && !dialog.open && !source.readOnly) source.focus()
 }
 
-function render() {
-  const warnings = showSong(basename(current), source.value)
+function render(resetView = false) {
+  const emptyFolder = current.endsWith('/')
+  preview.querySelector('.floating').hidden = emptyFolder
+  const warnings = showSong(emptyFolder ? '' : basename(current), source.value, resetView)
   warning.hidden = !warnings.length
   warning.textContent = warnings.join(' · ')
 }

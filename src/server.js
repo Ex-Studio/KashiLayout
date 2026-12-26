@@ -7,7 +7,8 @@ import { library, renameEntry, reorder, replaceFile, root, createEntry, deleteEn
 const preview = process.argv.includes('--preview')
 const assetRoot = new URL(preview ? '../dist/' : './', import.meta.url)
 const port = Number(process.env.PORT || (preview ? 4174 : 4173))
-const host = '127.0.0.1'
+// Only the read-only preview can listen on a Wi-Fi address.
+const host = preview && process.argv.find(arg => arg.startsWith('--host='))?.slice(7) || '127.0.0.1'
 const origin = `http://${host}:${port}`
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
