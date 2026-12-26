@@ -435,7 +435,7 @@ textarea::selection { background: var(--selected); }
 #rotate[aria-pressed=true]::before { transform: rotate(-45deg); }
 #rotate[aria-pressed=true]::after { transform: scaleX(-1); }
 @media (pointer: coarse), (max-width: 800px) {
-  #rotate, #fullscreen:not([hidden]) { display: grid; }
+  #rotate:not([hidden]), #fullscreen:not([hidden]) { display: grid; }
 }
 .landscape {
   position: fixed;

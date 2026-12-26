@@ -242,11 +242,14 @@ selectText.onclick = () => {
 }
 
 const root = document.documentElement
+const inWeChat = /MicroMessenger/i.test(navigator.userAgent)
+rotate.hidden = inWeChat
 let fullscreenForRotation = false
 let locked = false
-fullscreen.hidden = !document.fullscreenEnabled || view !== document.body ||
+fullscreen.hidden = inWeChat || !document.fullscreenEnabled || view !== document.body ||
   matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
 fullscreen.onclick = async () => {
+  if (fullscreen.hidden) return
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
     else await root.requestFullscreen()
@@ -256,6 +259,7 @@ fullscreen.onclick = async () => {
 }
 
 rotate.onclick = async () => {
+  if (rotate.hidden) return
   if (view.classList.contains('landscape')) {
     setLandscape(false)
     if (locked) screen.orientation.unlock()
