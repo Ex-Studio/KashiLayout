@@ -52,7 +52,7 @@ let song
 
 export function showSong(title, text, resetView = true) {
   if (resetView) adjusted = false
-  document.title = title ? title + ' · Kashi' : 'Kashi'
+  document.title = title || 'KashiLayout'
   song = parseLyrics(text)
   expandReferences.hidden = !song.rows.some(row =>
     row.some(cell => song.definitions.has(cell.ref)))

@@ -15,7 +15,10 @@ for (const path of await library()) {
   })
 }
 await mkdir(new URL('assets/', output), { recursive: true })
-for (const file of ['style.css', 'reader.js', 'lyrics.js', 'render.js', 'assets/UDDigiKyokashoN-B.woff2']) {
+for (const file of [
+  'style.css', 'reader.js', 'lyrics.js', 'render.js', 'manifest.webmanifest',
+  'assets/kashi.png', 'assets/kashi-512.png', 'assets/UDDigiKyokashoN-B.woff2'
+]) {
   await copyFile(new URL(file, import.meta.url), new URL(file, output))
 }
 await replaceFile(fileURLToPath(new URL('songs.json', output)), JSON.stringify(songs))

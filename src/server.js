@@ -15,9 +15,12 @@ const assets = new Map([
   ['/style.css', ['style.css', 'text/css']],
   ['/lyrics.js', ['lyrics.js', 'text/javascript']],
   ['/render.js', ['render.js', 'text/javascript']],
+  ['/assets/kashi.png', ['assets/kashi.png', 'image/png']],
   ['/assets/UDDigiKyokashoN-B.woff2', ['assets/UDDigiKyokashoN-B.woff2', 'font/woff2']]
 ])
 if (preview) {
+  assets.set('/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json'])
+  assets.set('/assets/kashi-512.png', ['assets/kashi-512.png', 'image/png'])
   assets.set('/reader.js', ['reader.js', 'text/javascript'])
   assets.set('/songs.json', ['songs.json', 'application/json'])
 } else {

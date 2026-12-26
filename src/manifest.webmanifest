@@ -1,0 +1,10 @@
+{
+  "name": "かし",
+  "short_name": "かし",
+  "start_url": "./",
+  "display": "standalone",
+  "icons": [
+    { "src": "./assets/kashi.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "./assets/kashi-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
