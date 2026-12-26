@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kashi · 歌词编辑器</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/editor.js"></script>
+</head>
+<body>
+  <main>
+    <aside id="sidebar">
+      <nav id="tree" aria-label="歌词文件"></nav>
+      <button id="newFolder" title="在歌词目录下新建文件夹">＋ 文件夹</button>
+      <div id="menu" hidden></div>
+      <div class="splitter" role="separator" aria-orientation="vertical" aria-label="调整文件栏宽度" aria-controls="sidebar" tabindex="0"></div>
+    </aside>
+    <section class="editor">
+      <div class="input">
+        <textarea id="source" lang="ja" aria-label="歌词纯文本" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" readonly></textarea>
+      </div>
+      <div id="warning" role="status" hidden></div>
+      <footer>
+        <button id="browse" aria-expanded="false" aria-controls="sidebar">文件</button>
+        <span id="status" role="status"></span>
+        <button id="help">格式说明</button>
+      </footer>
+      <div class="splitter" role="separator" aria-orientation="vertical" aria-label="调整预览栏宽度" aria-controls="preview" tabindex="0"></div>
+    </section>
+    <section class="preview" id="preview">
+      <div class="canvas">
+        <article lang="ja">
+          <div id="sheet"></div>
+        </article>
+      </div>
+      <div class="floating"></div>
+    </section>
+  </main>
+  <dialog id="rename">
+    <form>
+      <h2 id="renameTitle">重命名</h2>
+      <input id="name" aria-label="名称" required autocomplete="off">
+      <p id="renameError" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="cancel">取消</button>
+        <button type="submit">确定</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="guide">
+    <form method="dialog"><button aria-label="关闭">×</button></form>
+    <h2>格式说明</h2>
+    <dl>
+      <dt>---</dt><dd>单独一行，开始新的一栏。每栏从第一行开始，空行留白。</dd>
+      <dt>[-]</dt><dd>各栏的同序标记对齐。首个标记前的歌词向上排，后面的歌词向下排。标记可以单独一行或放在歌词前。</dd>
+      <dt>[1 … ]</dt><dd>用单独一行的 [1 开始编号段落，用单独一行的 ] 结束。可以包含空行。</dd>
+      <dt>[1]</dt><dd>引用编号段落，前后都可以接文字。点击预览中的编号展开或收起原文。</dd>
+      <dt>[x2 … ]</dt><dd>从 [x2 到 ] 的整段重复两次。结束的 ] 可以跟在最后一句后面，也可以单独一行。</dd>
+    </dl>
+  </dialog>
+</body>
+</html>
