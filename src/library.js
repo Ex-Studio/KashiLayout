@@ -5,6 +5,7 @@ import { basename, dirname, join } from 'node:path'
 
 export const root = fileURLToPath(new URL('../kashi/', import.meta.url))
 const orderFile = join(root, '.order.json')
+const lockFile = join(root, '.locks.json')
 
 export async function replaceFile(path, content) {
   const temp = path + '.' + randomUUID() + '.tmp'
@@ -39,6 +40,27 @@ export async function library() {
   }
   await visit('')
   return paths
+}
+
+export async function readLocks(paths) {
+  let saved
+  try {
+    saved = JSON.parse(await readFile(lockFile, 'utf8'))
+  } catch (error) {
+    if (error.code === 'ENOENT') return new Set()
+    throw error
+  }
+  if (!Array.isArray(saved) || saved.some(path => typeof path !== 'string')) {
+    throw new Error('锁定记录格式错误')
+  }
+  return new Set(saved.filter(path => paths.includes(path) && !path.endsWith('/')))
+}
+
+export async function setLock(locks, path, locked) {
+  if (locked === locks.has(path)) return
+  if (locked) locks.add(path)
+  else locks.delete(path)
+  await replaceFile(lockFile, JSON.stringify([...locks], null, 2) + '\n')
 }
 
 async function writeOrder(paths) {

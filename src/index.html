@@ -14,6 +14,7 @@
       <nav id="tree" aria-label="歌词文件"></nav>
       <footer>
         <button id="newFolder" class="new-folder" title="在歌词目录下新建文件夹">新建文件夹</button>
+        <button id="unlockedOnly" class="unlock" aria-pressed="false" aria-controls="tree">仅未锁定</button>
         <span id="songCount"></span>
       </footer>
       <div id="menu" hidden></div>
@@ -21,11 +22,13 @@
     </aside>
     <section class="editor">
       <div class="input">
+        <div id="sourceMirror" aria-hidden="true"></div>
         <textarea id="source" lang="ja" aria-label="歌词纯文本" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" readonly></textarea>
       </div>
       <div id="warning" role="status" hidden></div>
       <footer>
         <button id="browse" aria-expanded="false" aria-controls="sidebar">文件</button>
+        <button id="songLock" class="lock" hidden>锁定</button>
         <span id="status" role="status"></span>
         <button id="help">格式说明</button>
       </footer>

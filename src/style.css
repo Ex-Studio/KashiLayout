@@ -166,12 +166,12 @@ main {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 6px clamp(8px, 6%, 20px);
+  padding: 6px clamp(8px, 4%, 20px);
   color: var(--muted);
   white-space: nowrap;
 }
 #songCount { font-size: 12px; }
-#newFolder {
+#newFolder, #unlockedOnly {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -179,7 +179,9 @@ main {
   font-size: 13px;
   color: var(--muted);
 }
-#newFolder:hover { color: var(--accent); }
+#newFolder:hover, #unlockedOnly:hover, #unlockedOnly[aria-pressed=true] { color: var(--accent); }
+#unlockedOnly { gap: 5px; }
+#unlockedOnly[aria-pressed=true] { font-weight: 600; }
 #menu {
   position: fixed;
   z-index: 5;
@@ -200,7 +202,7 @@ main {
   border-radius: 5px;
   white-space: nowrap;
 }
-#menu button:hover, .entry .rename:hover, .entry .new-file:hover { background: var(--hover); }
+#menu button:enabled:hover, .entry button:not(.entry-name):enabled:hover { background: var(--hover); }
 #menu .delete { color: #c32c32; }
 .night #menu .delete { color: #ff7878; }
 #menu .delete:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
@@ -238,7 +240,7 @@ main {
 }
 .folder:has(+ .children > .file [aria-current]) .entry-name::before { background: currentColor; }
 .entry:has([aria-current]) { color: var(--selected-ink); background: var(--selected); }
-.entry .rename, .entry .new-file {
+.entry .rename, .entry .new-file, .entry .lock {
   position: absolute;
   right: 0;
   display: grid;
@@ -251,15 +253,33 @@ main {
   pointer-events: none;
 }
 .entry.folder .rename { right: 26px; }
+.entry .lock { opacity: 1; pointer-events: auto; color: var(--muted); }
+.entry:has(.lock) .entry-name { max-width: calc(100% - 26px); }
 .entry:is(:hover, :focus-within) :is(.rename, .new-file) { opacity: 1; pointer-events: auto; }
 .entry:is(:hover, :focus-within) .entry-name { max-width: calc(100% - 26px); }
 .folder:is(:hover, :focus-within) .entry-name { max-width: calc(100% - 52px); }
-:is(.rename, .new-file, .new-folder, .delete)::before {
+:is(.rename, .new-file, .new-folder, .delete, .lock, .unlock)::before {
   content: "";
   width: 16px;
   height: 16px;
   background: currentColor;
 }
+.lock::before {
+  clip-path: path(evenodd, "M2 7 H4 V5 A4 4 0 0 1 12 5 V7 H14 V15 H2 Z M5.5 7 H10.5 V5 A2.5 2.5 0 0 0 5.5 5 Z M3.5 8.5 H12.5 V13.5 H3.5 Z");
+}
+.unlock::before {
+  clip-path: path(evenodd, "M2 7 H10.5 V5 A2.5 2.5 0 0 0 5.5 5 H4 A4 4 0 0 1 12 5 V7 H14 V15 H2 Z M3.5 8.5 H12.5 V13.5 H3.5 Z");
+}
+#songLock:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+#songLock[aria-pressed=true], #songLock:hover { color: var(--accent); }
 .rename::before {
   clip-path: path(evenodd, "M1 15 L2.2 9.8 L11.5 .5 Q12 0 12.6 .5 L15.5 3.4 Q16 4 15.5 4.5 L6.2 13.8 Z M3.9 10.1 L5.9 12.1 L12.2 5.8 L10.2 3.8 Z M11.2 2.8 L13.2 4.8 L14 4 L12 2 Z");
 }
@@ -359,12 +379,26 @@ footer { padding: 8px 16px; gap: 10px; min-height: 48px; }
 h2 { margin: 0; font-size: 14px; font-weight: 600; }
 #help { margin-left: auto; }
 #help:hover { color: var(--accent); }
-.input { flex: 1; min-height: 0; display: flex; }
-textarea {
+.input { flex: 1; min-height: 0; display: flex; position: relative; }
+textarea, #sourceMirror {
   margin: 0;
   padding: 22px 20px 48px;
   font: 15px/28px "SF Mono", Menlo, "Hiragino Sans", monospace;
   border: none;
+}
+#sourceMirror {
+  position: absolute;
+  inset: 0;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+  color: transparent;
+  user-select: none;
+}
+/* Preserve the textarea's final empty line after a trailing newline. */
+#sourceMirror::after { content: "\200b"; }
+textarea {
+  position: relative;
   background: transparent;
   flex: 1;
   width: 0;
@@ -373,7 +407,9 @@ textarea {
   color: var(--ink);
   caret-color: var(--accent);
 }
-textarea::selection { background: var(--selected); }
+textarea:not(:focus)::selection { background: transparent; }
+textarea:focus::selection, .preview #sheet::selection, .preview #sheet *::selection { background: var(--selected); }
+::highlight(kashi-selection) { background: var(--selected); }
 #warning { padding: 12px 24px; border-top: 1px solid var(--rule); font-size: 13px; }
 #rotate, #theme, #selectText, #fitPage, #fullscreen, .expand {
   border-radius: 5px;
@@ -590,7 +626,7 @@ dd { margin: 0; line-height: 1.7; }
   #status { white-space: nowrap; }
 
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: 44% 56%; }
-  textarea { padding-block: 12px; line-height: 25px; }
+  textarea, #sourceMirror { padding-block: 12px; line-height: 25px; }
   .floating { left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); }
   .controls { column-gap: 7px; padding: 0 8px; }
   .reader .picker { padding-inline: 12px 28px; font-size: 13px; }

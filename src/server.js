@@ -2,7 +2,9 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { library, renameEntry, reorder, replaceFile, root, createEntry, deleteEntry } from './library.js'
+import {
+  library, renameEntry, reorder, replaceFile, root, createEntry, deleteEntry, readLocks, setLock
+} from './library.js'
 
 const preview = process.argv.includes('--preview')
 const assetRoot = new URL(preview ? '../dist/' : './', import.meta.url)
@@ -46,11 +48,29 @@ async function readBody(request) {
 
 // Queue reads and mutations together so a rename cannot interrupt a save.
 let pending = Promise.resolve()
-async function handle(method, file, body, respond) {
+async function handle(method, query, body, respond) {
   const paths = await library()
-  if (method === 'GET' && !file) return respond(200, paths)
+  const file = query.get('file')
+  if (method === 'GET' && !file && !query.has('state')) return respond(200, paths)
+  const locks = await readLocks(paths)
+  if (method === 'GET' && !file) return respond(200, { paths, locked: [...locks] })
   if (method === 'POST') {
     const { action, from, before, name } = body
+    if (action === 'lock') {
+      if (!paths.includes(from) || from.endsWith('/')) return respond(404, '未找到歌词文件')
+      if (typeof body.locked !== 'boolean') return respond(400, '锁定状态错误')
+      if (body.locked && (await load(join(root, from))).revision !== body.revision) {
+        return respond(409, '文件已在别处修改，请重新载入后再锁定')
+      }
+      await setLock(locks, from, body.locked)
+      return respond(200, { paths, locked: [...locks] })
+    }
+    if (action === 'rename' || action === 'delete') {
+      if (locks.has(from)) return respond(423, '歌曲已锁定，请先解锁')
+      if (from?.endsWith('/') && [...locks].some(path => path.startsWith(from))) {
+        return respond(423, '文件夹中有已锁定的歌曲，请先解锁')
+      }
+    }
     if (action === 'rename') return respond(200, await renameEntry(paths, from, name))
     if (action === 'reorder') return respond(200, { paths: await reorder(paths, from, before) })
     if (action === 'mkdir' || action === 'create') {
@@ -67,8 +87,9 @@ async function handle(method, file, body, respond) {
   }
   if (!paths.includes(file) || file.endsWith('/')) return respond(404, '未找到歌词文件')
   const path = join(root, file)
-  if (method === 'GET') return respond(200, await load(path))
+  if (method === 'GET') return respond(200, { ...await load(path), locked: locks.has(file) })
   if (method !== 'PUT') return respond(405, '请求方式无效')
+  if (locks.has(file)) return respond(423, '歌曲已锁定，请先解锁')
   if (typeof body.text !== 'string') return respond(400, '歌词格式错误')
   if ((await load(path)).revision !== body.revision) {
     return respond(409, '文件已在别处修改。请先复制当前内容，再重新载入。')
@@ -100,7 +121,7 @@ createServer(async (request, response) => {
       }
       body = await readBody(request)
     }
-    const task = pending.then(() => handle(request.method, url.searchParams.get('file'), body, respond))
+    const task = pending.then(() => handle(request.method, url.searchParams, body, respond))
     pending = task.catch(() => {})
     await task
   } catch (error) {

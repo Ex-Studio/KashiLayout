@@ -101,29 +101,42 @@ function toggle(button, key, update) {
   }
 }
 
-function blockText(block, seen = new Set()) {
+function lyricText(start, text) {
+  const span = document.createElement('span')
+  span.dataset.start = start
+  span.textContent = text
+  return span
+}
+
+function appendBlock(parent, block, seen = new Set()) {
   seen.add(block)
-  return block.lines.map(item => {
+  for (const [index, item] of block.lines.entries()) {
+    if (index) parent.append('\n')
     const original = song.definitions.get(item.ref)
-    const ref = original && isExpanded(expandReferences) && !seen.has(original)
-      ? blockText(original, new Set(seen)) : item.ref ? circledNumber(item.ref) : ''
-    return (item.prefix || '') + ref + item.text
-  }).join('\n')
+    if (item.prefix) parent.append(lyricText(item.prefixStart, item.prefix))
+    if (original && isExpanded(expandReferences) && !seen.has(original)) {
+      appendBlock(parent, original, new Set(seen))
+    } else if (item.ref) parent.append(circledNumber(item.ref))
+    if (item.text) parent.append(lyricText(item.start, item.text))
+  }
 }
 
 function showReference(cell, line, slot) {
   const definition = song.definitions.get(cell.ref)
   if (definition && isExpanded(expandReferences)) {
-    line.append(cell.prefix, blockText(definition), cell.text)
+    if (cell.prefix) line.append(lyricText(cell.prefixStart, cell.prefix))
+    appendBlock(line, definition)
+    if (cell.text) line.append(lyricText(cell.start, cell.text))
     return
   }
   const number = marker(cell.ref, !!definition)
-  const prefix = document.createTextNode(cell.prefix)
-  line.append(prefix, number, cell.text)
+  const prefix = lyricText(cell.prefixStart, cell.prefix)
+  line.append(prefix, number, lyricText(cell.start, cell.text))
   if (!definition) return
   const quote = document.createElement('div')
   quote.className = 'quote'
-  quote.textContent = blockText(definition) + cell.text
+  appendBlock(quote, definition)
+  if (cell.text) quote.append(lyricText(cell.start, cell.text))
   slot.append(quote)
   function display(open) {
     quote.hidden = !open
@@ -143,12 +156,11 @@ function showRepeat(block, column, button) {
   function display(open) {
     copies.replaceChildren()
     if (!open) return
-    const text = blockText(block)
+    const copy = document.createElement('div')
+    copy.className = 'line'
+    appendBlock(copy, block)
     for (let index = 1; index < count; index++) {
-      const copy = document.createElement('div')
-      copy.className = 'line'
-      copy.textContent = text
-      copies.append(copy)
+      copies.append(copy.cloneNode(true))
     }
   }
   if (button) toggle(button, block, display)
@@ -176,7 +188,6 @@ function render() {
       slot.append(line)
       column.append(slot)
       if (!cell) continue
-      line.dataset.line = cell.number
       if (cell.label && !cell.repeat && !isExpanded(expandReferences)) line.append(marker(cell.label))
       if (cell.repeat && cell.label && !isExpanded(expandRepeats)) {
         const button = marker(cell.label, true)
@@ -185,7 +196,7 @@ function render() {
         line.append(button)
       }
       if (cell.ref) showReference(cell, line, slot)
-      else line.append(cell.text)
+      else if (cell.text) line.append(lyricText(cell.start, cell.text))
       if (cell.repeat && rows[index + 1]?.[col]?.repeat !== cell.repeat) {
         showRepeat(cell.repeat, column, repeatButtons.get(cell.repeat))
       }
@@ -254,8 +265,8 @@ function setLandscape(active) {
   rotate.setAttribute('aria-label', rotate.title)
 }
 
-selectText.onclick = () => {
-  const selecting = canvas.classList.toggle('selecting')
+function setTextSelection(selecting) {
+  canvas.classList.toggle('selecting', selecting)
   selectText.setAttribute('aria-pressed', String(selecting))
   selectText.title = selecting ? '恢复拖动' : '选择文字'
   selectText.setAttribute('aria-label', selectText.title)
@@ -264,6 +275,9 @@ selectText.onclick = () => {
     if (sheet.contains(selection.anchorNode)) selection.removeAllRanges()
   }
 }
+
+selectText.onclick = () => setTextSelection(!canvas.classList.contains('selecting'))
+if (view !== document.body) setTextSelection(true)
 
 const root = document.documentElement
 const inWeChat = /MicroMessenger/i.test(navigator.userAgent)
@@ -390,7 +404,7 @@ view.addEventListener('touchstart', event => {
     startDrag(event.touches[0])
     return
   }
-  const line = event.target.closest('.line, .quote')
+  const line = event.target.closest('[data-start], .line, .quote')
   if (canvas.classList.contains('selecting') && event.touches.length === 1 && line && !event.target.closest('button')) {
     // Preserve native selection when available, otherwise select the touched lyric.
     hold = setTimeout(() => {

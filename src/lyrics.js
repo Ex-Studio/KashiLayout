@@ -18,6 +18,7 @@ export function parseLyrics(source) {
   let section = columns[0].sections[0]
   let block = null
   let oldRepeat = null
+  let offset = 0
 
   function closeBlock() {
     if (block?.explicit && !block.closed) warnings.push('第 ' + block.number + ' 行缺少 ]')
@@ -27,6 +28,8 @@ export function parseLyrics(source) {
   for (const [index, raw] of lines.entries()) {
     const number = index + 1
     let text = raw.trimEnd()
+    let start = offset
+    offset += raw.length + 1
     if (text.trim() === '---') {
       closeBlock()
       oldRepeat = null
@@ -37,7 +40,9 @@ export function parseLyrics(source) {
     if (text.startsWith('[-]')) {
       section = []
       columns.at(-1).sections.push(section)
-      text = text.slice(3).trimStart()
+      const rest = text.slice(3).trimStart()
+      start += text.length - rest.length
+      text = rest
       if (!text) continue
     }
     if (text === ']') {
@@ -56,7 +61,9 @@ export function parseLyrics(source) {
         if (definitions.has(id)) warnings.push('第 ' + number + ' 行重复定义 [' + id + ']')
         else definitions.set(id, block)
       }
-      text = text.slice((opening || legacy)[0].length)
+      const length = (opening || legacy)[0].length
+      start += length
+      text = text.slice(length)
       if (!text) continue
     }
     if (block?.explicit && text.endsWith(']') && !/\[\d+\]$/.test(text)) {
@@ -66,29 +73,33 @@ export function parseLyrics(source) {
     if (!text && !block?.explicit) block = null
     const repeat = text.match(/^x(\d+)(?:\/(\d+))?:\s*/)
     if (repeat) {
+      start += repeat[0].length
       text = text.slice(repeat[0].length)
       oldRepeat = { id: 'x' + repeat[1], remaining: Number(repeat[2] || 1), lines: [] }
     }
     const ref = text.match(/\[(\d+)\]|^([①-⑳])/)
-    const cell = { text, number, label: repeat?.[0].split(':')[0] }
+    const cell = { text, number, start, label: repeat?.[0].split(':')[0] }
     if (ref) {
       cell.ref = ref[1] || String(circled.indexOf(ref[2]) + 1)
       cell.prefix = text.slice(0, ref.index)
+      cell.prefixStart = start
+      cell.start += ref.index + ref[0].length
       cell.text = text.slice(ref.index + ref[0].length)
       references.push(cell)
     }
+    const fragment = { text: cell.text, start: cell.start, prefix: cell.prefix, prefixStart: cell.prefixStart, ref: cell.ref }
     if (block) {
       if (text && !block.started) {
         cell.label = block.id
         block.started = true
       }
       if (block.repeat) cell.repeat = block
-      block.lines.push({ text: cell.text, prefix: cell.prefix, ref: cell.ref })
+      block.lines.push(fragment)
       if (block.closed) block = null
     }
     if (oldRepeat) {
       cell.repeat = oldRepeat
-      oldRepeat.lines.push({ text: cell.text, prefix: cell.prefix, ref: cell.ref })
+      oldRepeat.lines.push(fragment)
       if (--oldRepeat.remaining <= 0) oldRepeat = null
     }
     section.push(cell)

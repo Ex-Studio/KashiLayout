@@ -86,13 +86,19 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') menu.hidden = true
 })
 tree.addEventListener('scroll', () => { menu.hidden = true })
-function contextMenu(event, path, nameDialog, remove) {
+
+function isProtected(path, locks) {
+  return locks.has(path) || (path.endsWith('/') && [...locks].some(song => song.startsWith(path)))
+}
+
+function contextMenu(event, path, locks, nameDialog, remove) {
   event.preventDefault()
   menu.replaceChildren()
-  function addAction(label, icon, callback) {
+  function addAction(label, icon, callback, disabled = false) {
     const button = document.createElement('button')
     button.className = icon
     button.textContent = label
+    button.disabled = disabled
     button.onclick = () => {
       menu.hidden = true
       callback()
@@ -107,25 +113,33 @@ function contextMenu(event, path, nameDialog, remove) {
     addAction(folder ? '新建子文件夹' : '新建文件夹', 'new-folder', () => nameDialog(path, 'mkdir'))
   }
   if (path) {
-    addAction('重命名', 'rename', () => nameDialog(path))
-    addAction(folder ? '删除文件夹' : '删除文件', 'delete', () => remove(path))
+    const locked = locks.has(path)
+    const protectedEntry = isProtected(path, locks)
+    if (!folder) {
+      addAction(locked ? '解锁' : '锁定', locked ? 'unlock' : 'lock',
+        () => move({ action: 'lock', from: path, locked: !locked }))
+    }
+    addAction('重命名', 'rename', () => nameDialog(path), protectedEntry)
+    addAction(folder ? '删除文件夹' : '删除文件', 'delete', () => remove(path), protectedEntry)
   }
   menu.hidden = false
   menu.style.left = Math.min(event.clientX, window.innerWidth - menu.offsetWidth) + 'px'
   menu.style.top = Math.min(event.clientY, window.innerHeight - menu.offsetHeight) + 'px'
 }
 
-export function drawTree(paths, current, open, nameDialog, change, remove) {
+export function drawTree(paths, current, locks, open, nameDialog, change, remove) {
   move = change
   tree.oncontextmenu = event => {
     const path = event.target.closest('.entry')?.dataset.path || ''
-    contextMenu(event, path, nameDialog, remove)
+    contextMenu(event, path, locks, nameDialog, remove)
   }
   const containers = new Map([['', tree]])
   const scroll = tree.scrollTop
   tree.replaceChildren(insertion)
   for (const path of paths) {
     const folder = path.endsWith('/')
+    const locked = locks.has(path)
+    const protectedEntry = isProtected(path, locks)
     const name = basename(path)
     const group = containers.get(parent(path))
     const row = document.createElement('div')
@@ -139,12 +153,13 @@ export function drawTree(paths, current, open, nameDialog, change, remove) {
     select.onclick = () => open(song || path)
     if (path === current) select.setAttribute('aria-current', 'true')
     const edit = document.createElement('button')
-    edit.className = 'rename'
-    edit.title = '重命名 ' + name
+    edit.className = locked ? 'lock' : 'rename'
+    edit.title = (locked ? '解锁 ' : '重命名 ') + name
     edit.setAttribute('aria-label', edit.title)
-    edit.onclick = () => nameDialog(path)
+    edit.disabled = protectedEntry && !locked
+    edit.onclick = () => locked ? change({ action: 'lock', from: path, locked: false }) : nameDialog(path)
     row.onkeydown = event => {
-      if (event.key === 'F2') nameDialog(path)
+      if (event.key === 'F2' && !protectedEntry) nameDialog(path)
     }
     addDrag(row)
     row.append(select, edit)
