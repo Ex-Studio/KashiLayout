@@ -1,4 +1,4 @@
-import { showSong } from './render.js'
+import { lastSongPath, rememberSong, showSong } from './render.js'
 
 const select = document.getElementById('songs')
 const songName = document.getElementById('songName')
@@ -30,11 +30,6 @@ const frames = new ResizeObserver(() => {
 frames.observe(controls)
 for (const button of buttons) frames.observe(button)
 
-// Keep the last lyric above the toolbar when its buttons wrap.
-new ResizeObserver(([entry]) => {
-  document.body.style.setProperty('--toolbar-height', entry.contentRect.height + 'px')
-}).observe(document.querySelector('.floating'))
-
 // Use the in-page list on Android and Apple devices, including iPads in desktop mode.
 document.body.classList.toggle('custom-picker', /Android|iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent))
 
@@ -45,8 +40,11 @@ function closeList() {
 
 openSongs.onclick = () => {
   if (!songList.hidden) return closeList()
-  songList.replaceChildren()
-  for (const group of select.children) {
+  const count = document.createElement('div')
+  count.className = 'song-count'
+  count.textContent = '共 ' + songs.size + ' 首'
+  songList.replaceChildren(count)
+  for (const group of select.querySelectorAll('optgroup')) {
     const heading = document.createElement('div')
     heading.textContent = group.label
     songList.append(heading)
@@ -75,9 +73,10 @@ document.addEventListener('keydown', event => {
 })
 matchMedia('(orientation: portrait)').addEventListener('change', closeList)
 
-function display() {
+function display(key) {
   closeList()
-  const song = songs.get(location.hash.slice(1)) || songs.values().next().value
+  const song = songs.get(key) || songs.values().next().value
+  rememberSong(song.path)
   select.value = encodeURIComponent(song.path)
   songName.textContent = song.title
   showSong(song.title, song.text)
@@ -100,9 +99,12 @@ try {
     group.append(new Option(song.title, key))
   }
   if (songs.size) {
+    const count = new Option('共 ' + songs.size + ' 首')
+    count.disabled = true
+    select.prepend(count)
     select.onchange = () => { location.hash = select.value }
-    window.addEventListener('hashchange', display)
-    display()
+    window.addEventListener('hashchange', () => display(location.hash.slice(1)))
+    display(location.hash.slice(1) || encodeURIComponent(lastSongPath()))
   } else document.getElementById('message').textContent = '暂无歌曲'
 } catch {
   document.getElementById('message').textContent = '歌曲加载失败，请刷新重试'

@@ -11,11 +11,12 @@ controls.innerHTML = `
   <button class="expand" id="expandReferences" aria-pressed="false" aria-label="展开所有编号段" title="展开所有编号段">①</button>
   <button class="expand" id="expandRepeats" aria-pressed="false" aria-label="展开所有重复段" title="展开所有重复段">x9</button>
   <button id="selectText" aria-label="选择文字" aria-pressed="false" title="选择文字"></button>
-  <button id="fitWidth" aria-label="适配宽度" title="适配宽度"></button>
+  <button id="fitPage" aria-label="适配整页" title="适配整页"></button>
   <button id="rotate" aria-label="横屏" aria-pressed="false" title="横屏"></button>
   <button id="fullscreen" aria-label="全屏" aria-pressed="false" title="全屏" hidden></button>
   <button id="theme" aria-label="黑夜模式" aria-pressed="false"></button>`
-document.querySelector('.floating').append(controls)
+const floating = document.querySelector('.floating')
+floating.append(controls)
 const theme = byId('theme')
 
 function setNightMode(night) {
@@ -49,6 +50,22 @@ const expandReferences = byId('expandReferences')
 const expandRepeats = byId('expandRepeats')
 const opened = new Set()
 let song
+
+export function lastSongPath() {
+  try {
+    return sessionStorage.getItem('kashi-song') || ''
+  } catch {
+    return ''
+  }
+}
+
+export function rememberSong(path) {
+  try {
+    sessionStorage.setItem('kashi-song', path)
+  } catch {
+    // Browsers can disable storage in private browsing.
+  }
+}
 
 export function showSong(title, text, resetView = true) {
   if (resetView) adjusted = false
@@ -111,8 +128,6 @@ function showReference(cell, line, slot) {
   function display(open) {
     quote.hidden = !open
     line.style.visibility = open ? 'hidden' : ''
-    number.className = open ? 'collapse-quote' : 'badge'
-    number.textContent = open ? '' : circledNumber(cell.ref)
     number.setAttribute('aria-label', (open ? '收起引用 ' : '展开引用 ') + cell.ref)
     if (open) quote.prepend(prefix, number)
     else line.prepend(prefix, number)
@@ -197,25 +212,34 @@ const fullscreen = byId('fullscreen')
 const selectText = byId('selectText')
 const portrait = matchMedia('(orientation: portrait)')
 const article = sheet.parentElement
-const fitLimit = 48
 const finePointer = matchMedia('(pointer: fine)')
 let size = 17
 let adjusted = false
 
 function fitSize() {
-  if (adjusted || !song || !canvas.clientWidth) return
+  if (!song || !canvas.clientWidth || !canvas.clientHeight) return
+  const bottom = Math.max(84, floating.offsetHeight + parseFloat(getComputedStyle(floating).bottom) + 12)
+  article.style.paddingBottom = bottom + 'px'
+  if (adjusted || !song.rows.length) return
   stopInertia()
-  const width = canvas.clientWidth
-  // Measure the actual columns and margins together, including the space for markers.
-  article.style.fontSize = fitLimit + 'px'
-  size = Math.min(fitLimit, fitLimit * (width - 1) / article.offsetWidth)
+  // Measure the lyrics separately from the fixed space below them for the toolbar.
+  const limit = finePointer.matches ? 96 : 48
+  article.style.fontSize = limit + 'px'
+  const padding = getComputedStyle(article)
+  const width = sheet.offsetWidth + parseFloat(padding.paddingLeft) + parseFloat(padding.paddingRight)
+  const height = sheet.offsetHeight + parseFloat(padding.paddingTop)
+  const widthScale = (canvas.clientWidth - 1) / width
+  const heightScale = Math.max(1, canvas.clientHeight - bottom - 1) / height
+  size = limit * Math.min(1, widthScale, heightScale)
   article.style.fontSize = size + 'px'
 }
 
-new ResizeObserver(fitSize).observe(canvas)
+const layoutObserver = new ResizeObserver(fitSize)
+layoutObserver.observe(canvas)
+layoutObserver.observe(floating)
 document.fonts.addEventListener('loadingdone', fitSize)
 
-byId('fitWidth').onclick = () => {
+byId('fitPage').onclick = () => {
   adjusted = false
   fitSize()
   canvas.scrollLeft = 0

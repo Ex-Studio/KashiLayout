@@ -110,6 +110,13 @@ footer, .floating, .controls {
   box-shadow: 0 4px 18px #25282026;
 }
 #songList div { padding: 10px 12px 4px; color: var(--muted); font-size: 12px; }
+#songList .song-count {
+  position: sticky;
+  top: -6px;
+  padding: 8px 12px;
+  text-align: right;
+  background: var(--paper);
+}
 #songList button {
   display: block;
   width: 100%;
@@ -155,11 +162,20 @@ main {
   }
 }
 #tree { position: relative; overflow: auto; padding: 14px 10px; flex: 1; }
+#sidebar footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px clamp(8px, 6%, 20px);
+  color: var(--muted);
+  white-space: nowrap;
+}
+#songCount { font-size: 12px; }
 #newFolder {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 14px 20px;
+  padding: 8px 0;
   font-size: 13px;
   color: var(--muted);
 }
@@ -359,7 +375,7 @@ textarea {
 }
 textarea::selection { background: var(--selected); }
 #warning { padding: 12px 24px; border-top: 1px solid var(--rule); font-size: 13px; }
-#rotate, #theme, #selectText, #fitWidth, #fullscreen, .expand {
+#rotate, #theme, #selectText, #fitPage, #fullscreen, .expand {
   border-radius: 5px;
   font-size: 18px;
   width: 28px;
@@ -385,14 +401,14 @@ textarea::selection { background: var(--selected); }
 .expand:not([hidden]) { display: grid; place-items: center; padding: 0; }
 .expand { font: 700 20px/1 "UD Digi Kyokasho N-B", sans-serif; }
 .expand[aria-pressed=true] { -webkit-text-stroke: .8px currentColor; }
-#selectText, #fitWidth, #fullscreen { place-items: center; padding: 0; }
-#selectText, #fitWidth { display: grid; }
-#fitWidth::before {
+#selectText, #fitPage, #fullscreen { place-items: center; padding: 0; }
+#selectText, #fitPage { display: grid; }
+#fitPage::before {
   content: "";
   width: 20px;
   height: 18px;
   background: currentColor;
-  clip-path: path("M0 1 H1.7 V17 H0 Z M18.3 1 H20 V17 H18.3 Z M2.5 9 L7 4.5 L8.2 5.7 L5.8 8.1 H14.2 L11.8 5.7 L13 4.5 L17.5 9 L13 13.5 L11.8 12.3 L14.2 9.9 H5.8 L8.2 12.3 L7 13.5 Z");
+  clip-path: path(evenodd, "M0 0 H20 V18 H0 Z M1.7 1.7 V16.3 H18.3 V1.7 Z M5 5 H15 V6.7 H5 Z M5 8.2 H15 V9.9 H5 Z M5 11.4 H12 V13.1 H5 Z");
 }
 #selectText::before {
   content: "";
@@ -491,22 +507,20 @@ textarea::selection { background: var(--selected); }
 .canvas.selecting #sheet { cursor: text; }
 .canvas.dragging, .canvas.dragging * { cursor: grabbing; }
 article {
-  --marker-gap: 1em;
   margin: auto;
   width: max-content;
   min-width: 100%;
   min-height: 100%;
-  padding: 1.6em 1.8em 84px calc(1.35em + var(--marker-gap));
+  padding: 1.6em 1.8em 84px 2.35em;
 }
 @media (hover: hover) and (pointer: fine) {
   .reader article { min-width: 0; }
 }
-.reader article { padding-bottom: max(84px, calc(var(--toolbar-height, 0px) + 32px)); }
 #sheet {
   display: grid;
   width: max-content;
   grid-template-columns: repeat(var(--columns), max-content);
-  column-gap: calc(1em + 2 * var(--marker-gap));
+  column-gap: 3em;
   font-family: "UD Digi Kyokasho N-B", "Hiragino Sans", "Yu Gothic", sans-serif;
   font-weight: 700;
   line-height: 1.85;
@@ -525,17 +539,15 @@ article {
   margin-right: .42em;
   white-space: nowrap;
 }
-span.badge, .repeat {
+span.badge, .quote > .badge, .repeat {
   position: absolute;
   top: 0;
   right: 100%;
-  margin-right: var(--marker-gap);
+  margin-right: .75em;
   -webkit-user-select: none;
   user-select: none;
 }
-.collapse-quote { position: absolute; inset: 0; width: 100%; height: 100%; }
-.canvas.selecting .collapse-quote { pointer-events: none; }
-button.repeat[aria-expanded=true] { color: var(--muted); }
+button:is(.badge, .repeat)[aria-expanded=true] { color: var(--muted); }
 button.badge:hover, button.repeat:hover { text-decoration: underline; }
 dialog {
   background: var(--paper);

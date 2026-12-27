@@ -1,4 +1,4 @@
-import { showSong } from './render.js'
+import { lastSongPath, rememberSong, showSong } from './render.js'
 import { basename, drawTree } from './tree.js'
 
 const byId = id => document.getElementById(id)
@@ -48,6 +48,7 @@ async function loadFile(name) {
     source.value = ''
   }
   current = name
+  rememberSong(current)
   original = source.value
   toggleSidebar(false)
   refreshTree()
@@ -160,7 +161,12 @@ async function saveFile() {
   }
 }
 
+function songPaths() {
+  return paths.filter(path => !path.endsWith('/'))
+}
+
 function refreshTree() {
+  byId('songCount').textContent = '共 ' + songPaths().length + ' 首'
   drawTree(paths, current, openFile, nameDialog, changeLibrary, removeEntry)
 }
 
@@ -307,6 +313,7 @@ async function changeLibrary(action) {
       const { from } = action
       if (current === from || (from.endsWith('/') && current.startsWith(from))) {
         current = data.to + current.slice(from.length)
+        rememberSong(current)
         render()
       }
       dialog.close()
@@ -358,9 +365,11 @@ document.addEventListener('visibilitychange', () => {
 
 try {
   paths = await request('/files')
-  const names = paths.filter(path => !path.endsWith('/'))
+  const names = songPaths()
   if (names.length) {
-    await openFile(names.find(name => name.endsWith('/Wet-.txt')) || names[0])
+    const saved = lastSongPath()
+    const fallback = names.find(name => name.endsWith('/Wet-.txt')) || names[0]
+    await openFile(names.includes(saved) ? saved : fallback)
   } else {
     refreshTree()
     status.textContent = 'kashi 目录中没有 .txt 文件'
