@@ -93,13 +93,11 @@ footer, .floating, .controls {
 }
 #openSongs, .reader.custom-picker #songs { display: none; }
 .reader.custom-picker #openSongs { display: block; }
-#songList:not([hidden]) {
+#songList:not([hidden]), #notes:not([hidden]) {
   pointer-events: auto;
   position: absolute;
   bottom: calc(100% + 8px);
-  left: 0;
   width: min(320px, 100%);
-  max-height: calc(100dvh - 100% - 40px);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -108,6 +106,18 @@ footer, .floating, .controls {
   border: 1px solid var(--rule);
   background: var(--paper);
   box-shadow: 0 4px 18px #25282026;
+}
+#songList { left: 0; max-height: calc(100dvh - 100% - 40px); }
+#notes:not([hidden]) {
+  right: 0;
+  width: min(280px, 100%);
+  margin: 0;
+  padding: 12px 18px;
+  list-style: none;
+  font-size: 16px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 #songList div { padding: 10px 12px 4px; color: var(--muted); font-size: 12px; }
 #songList .song-count {
@@ -411,7 +421,7 @@ textarea:not(:focus)::selection { background: transparent; }
 textarea:focus::selection, .preview #sheet::selection, .preview #sheet *::selection { background: var(--selected); }
 ::highlight(kashi-selection) { background: var(--selected); }
 #warning { padding: 12px 24px; border-top: 1px solid var(--rule); font-size: 13px; }
-#rotate, #theme, #selectText, #fitPage, #fullscreen, .expand {
+#rotate, #theme, #selectText, #fitPage, #toggleNotes, #fullscreen, .expand {
   border-radius: 5px;
   font-size: 18px;
   width: 28px;
@@ -437,8 +447,15 @@ textarea:focus::selection, .preview #sheet::selection, .preview #sheet *::select
 .expand:not([hidden]) { display: grid; place-items: center; padding: 0; }
 .expand { font: 700 20px/1 "UD Digi Kyokasho N-B", sans-serif; }
 .expand[aria-pressed=true] { -webkit-text-stroke: .8px currentColor; }
-#selectText, #fitPage, #fullscreen { place-items: center; padding: 0; }
-#selectText, #fitPage { display: grid; }
+#selectText, #fitPage, #toggleNotes, #fullscreen { place-items: center; padding: 0; }
+#selectText, #fitPage, #toggleNotes:not([hidden]) { display: grid; }
+#toggleNotes::before {
+  content: "";
+  width: 20px;
+  height: 18px;
+  background: currentColor;
+  clip-path: path(evenodd, "M0 2 Q5 0 10 3 Q15 0 20 2 V16 Q15 14 10 17 Q5 14 0 16 Z M1.6 3.2 V13.9 Q5 13 9.2 14.8 V4.4 Q5 2 1.6 3.2 Z M10.8 4.4 V14.8 Q15 13 18.4 13.9 V3.2 Q15 2 10.8 4.4 Z");
+}
 #fitPage::before {
   content: "";
   width: 20px;
@@ -453,7 +470,10 @@ textarea:focus::selection, .preview #sheet::selection, .preview #sheet *::select
   border-block: 1.5px solid currentColor;
   background: linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat;
 }
-#selectText[aria-pressed=true], .expand[aria-pressed=true] { color: var(--paper); background: var(--ink); }
+#selectText[aria-pressed=true], #toggleNotes[aria-expanded=true], .expand[aria-pressed=true] {
+  color: var(--paper);
+  background: var(--ink);
+}
 #selectText[aria-pressed=true]::before { border-width: 2.5px; background-size: 2.5px 100%; }
 #fullscreen { display: none; }
 #fullscreen::before {

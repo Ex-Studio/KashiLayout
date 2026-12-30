@@ -15,6 +15,7 @@ export function parseLyrics(source) {
   const references = []
   const warnings = []
   const lines = source.split('\n')
+  let notes = []
   let section = columns[0].sections[0]
   let block = null
   let oldRepeat = null
@@ -30,6 +31,10 @@ export function parseLyrics(source) {
     let text = raw.trimEnd()
     let start = offset
     offset += raw.length + 1
+    if (text.trim() === '===') {
+      notes = lines.slice(index + 1).map(line => line.trim()).filter(Boolean)
+      break
+    }
     if (text.trim() === '---') {
       closeBlock()
       oldRepeat = null
@@ -136,5 +141,5 @@ export function parseLyrics(source) {
       }
     }
   }
-  return { rows, definitions, warnings, columns: columns.length }
+  return { rows, definitions, warnings, columns: columns.length, notes }
 }

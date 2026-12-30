@@ -12,12 +12,32 @@ controls.innerHTML = `
   <button class="expand" id="expandRepeats" aria-pressed="false" aria-label="展开所有重复段" title="展开所有重复段">x9</button>
   <button id="selectText" aria-label="选择文字" aria-pressed="false" title="选择文字"></button>
   <button id="fitPage" aria-label="适配整页" title="适配整页"></button>
+  <button id="toggleNotes" aria-label="笔记" title="笔记" aria-controls="notes" aria-expanded="false" hidden></button>
   <button id="rotate" aria-label="横屏" aria-pressed="false" title="横屏"></button>
   <button id="fullscreen" aria-label="全屏" aria-pressed="false" title="全屏" hidden></button>
   <button id="theme" aria-label="黑夜模式" aria-pressed="false"></button>`
 const floating = document.querySelector('.floating')
-floating.append(controls)
+const notes = document.createElement('ul')
+notes.id = 'notes'
+notes.hidden = true
+notes.setAttribute('aria-label', '笔记')
+floating.append(controls, notes)
+const toggleNotes = byId('toggleNotes')
 const theme = byId('theme')
+
+function setNotesOpen(open) {
+  notes.hidden = !open
+  toggleNotes.setAttribute('aria-expanded', String(open))
+  if (open) notes.scrollTop = 0
+}
+
+toggleNotes.onclick = () => setNotesOpen(notes.hidden)
+document.addEventListener('pointerdown', event => {
+  if (!notes.hidden && !notes.contains(event.target) && event.target !== toggleNotes) setNotesOpen(false)
+})
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !notes.hidden) setNotesOpen(false)
+})
 
 function setNightMode(night) {
   document.documentElement.classList.toggle('night', night)
@@ -71,6 +91,13 @@ export function showSong(title, text, resetView = true) {
   if (resetView) adjusted = false
   document.title = title || 'KashiLayout'
   song = parseLyrics(text)
+  toggleNotes.hidden = !song.notes.length
+  if (resetView || toggleNotes.hidden) setNotesOpen(false)
+  notes.replaceChildren(...song.notes.map(text => {
+    const item = document.createElement('li')
+    item.textContent = text
+    return item
+  }))
   expandReferences.hidden = !song.rows.some(row =>
     row.some(cell => song.definitions.has(cell.ref)))
   expandRepeats.hidden = !song.rows.some(row =>
@@ -229,7 +256,9 @@ let adjusted = false
 
 function fitSize() {
   if (!song || !canvas.clientWidth || !canvas.clientHeight) return
-  const bottom = Math.max(84, floating.offsetHeight + parseFloat(getComputedStyle(floating).bottom) + 12)
+  const toolbarSpace = floating.offsetHeight + parseFloat(getComputedStyle(floating).bottom)
+  notes.style.maxHeight = canvas.clientHeight - toolbarSpace - 20 + 'px'
+  const bottom = Math.max(84, toolbarSpace + 12)
   article.style.paddingBottom = bottom + 'px'
   if (adjusted || !song.rows.length) return
   stopInertia()
